@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta http-equiv="Content-Security-Policy"
+      content="frame-ancestors 'self' https://apps.mypurecloud.jp https://*.mypurecloud.jp https://*.mypurecloud.com https://*.pure.cloud https://*.inindca.jp;" />
+  <title>開啟客製系統</title>
+  <style>
+    :root {
+      --bg: #f4f6f8;
+      --card: #ffffff;
+      --text: #1a1a1a;
+      --muted: #5c6670;
+      --accent: #ff4f1f;
+      --accent-hover: #e0451a;
+      --border: #dde3e8;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Segoe UI", "Microsoft JhengHei", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 20px 24px;
+      max-width: 360px;
+      width: 100%;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+    }
+    h1 {
+      margin: 0 0 8px;
+      font-size: 1.125rem;
+      font-weight: 600;
+    }
+    p {
+      margin: 0 0 16px;
+      font-size: 0.875rem;
+      line-height: 1.5;
+      color: var(--muted);
+    }
+    button {
+      width: 100%;
+      padding: 10px 16px;
+      font-size: 0.9375rem;
+      font-weight: 600;
+      color: #fff;
+      background: var(--accent);
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    button:hover { background: var(--accent-hover); }
+    button:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+    .hint {
+      margin-top: 12px;
+      font-size: 0.75rem;
+      color: var(--muted);
+    }
+    .error {
+      display: none;
+      margin-top: 12px;
+      padding: 8px 10px;
+      font-size: 0.8125rem;
+      color: #b42318;
+      background: #fef3f2;
+      border: 1px solid #fecdca;
+      border-radius: 4px;
+    }
+    .error.visible { display: block; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>客製系統</h1>
+    <p id="descText">請點下方按鈕，系統將在<strong>新分頁</strong>開啟（不嵌在 Genesys Cloud 內）。</p>
+    <button type="button" id="openBtn">開啟客製系統</button>
+    <p class="hint" id="hintText">若無反應，請允許瀏覽器對 Genesys（apps.mypurecloud.jp）的彈出式視窗。</p>
+    <div id="errorBox" class="error" role="alert"></div>
+  </div>
+
+  <script>
+    /**
+     * 客製系統 HTTPS 完整路徑
+     */
+    var CUSTOM_APP_URL = 'https://geap.grandsys.com/eVoice/pages/login!loginindex.action';
+
+    /**
+     * 開啟模式（擇一）：
+     *   'click' — 載入後顯示按鈕，由使用者點擊再開新分頁（較不易被瀏覽器擋彈出視窗）
+     *   'auto'  — 載入後立即嘗試開新分頁（可能被瀏覽器擋，可再點按鈕重試）
+     */
+    var LAUNCH_MODE = 'click';
+
+    var openBtn = document.getElementById('openBtn');
+    var errorBox = document.getElementById('errorBox');
+    var descText = document.getElementById('descText');
+    var hintText = document.getElementById('hintText');
+
+    function showError(message) {
+      errorBox.textContent = message;
+      errorBox.classList.add('visible');
+    }
+
+    function isConfigured(url) {
+      return url && url.indexOf('YOUR-CUSTOM-APP-HOST') === -1 && /^https:\/\//i.test(url);
+    }
+
+    function applyLaunchModeUi() {
+      var isAuto = LAUNCH_MODE === 'auto';
+
+      if (isAuto) {
+        descText.innerHTML = '載入後將自動在<strong>新分頁</strong>開啟客製系統。若未出現，請點下方按鈕重試。';
+        openBtn.textContent = '再次開啟客製系統';
+        hintText.textContent = '自動開啟若被擋，請允許 apps.mypurecloud.jp 的彈出式視窗後，點「再次開啟」。';
+      } else {
+        descText.innerHTML = '請點下方按鈕，系統將在<strong>新分頁</strong>開啟（不嵌在 Genesys Cloud 內）。';
+        openBtn.textContent = '開啟客製系統';
+        hintText.textContent = '若無反應，請允許瀏覽器對 Genesys（apps.mypurecloud.jp）的彈出式視窗。';
+      }
+    }
+
+    function openCustomApp() {
+      errorBox.classList.remove('visible');
+
+      if (!isConfigured(CUSTOM_APP_URL)) {
+        showError('尚未設定客製系統網址。請編輯 genesys-launcher.html 中的 CUSTOM_APP_URL。');
+        return false;
+      }
+
+      var newWindow = window.open(CUSTOM_APP_URL, '_blank', 'noopener,noreferrer');
+
+      if (!newWindow) {
+        showError('無法開啟新分頁。請在瀏覽器允許 apps.mypurecloud.jp 的彈出式視窗後再試。');
+        return false;
+      }
+
+      return true;
+    }
+
+    applyLaunchModeUi();
+    openBtn.addEventListener('click', openCustomApp);
+
+    if (LAUNCH_MODE === 'auto') {
+      window.addEventListener('load', function () {
+        openCustomApp();
+      });
+    }
+  </script>
+</body>
+</html>
